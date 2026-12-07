@@ -11,9 +11,9 @@
   <main id="game-wrapper">
     <canvas id="game-canvas" aria-label="Neon Dash endless runner game"></canvas>
 
-    <!-- Top HUD: Score, High Score, Mute & Pause -->
+    <!-- Top HUD: Score, High Score, Speed/Mute & Pause -->
     <header id="hud" aria-label="Game status and controls">
-      <div class="hud-scores">
+      <div id="hud-scores" class="hud-scores">
         <div class="score-box">
           <span class="label">SCORE</span>
           <span id="score-value" class="value">0</span>
@@ -26,11 +26,22 @@
 
       <div class="hud-actions">
         <button id="mute-btn" class="icon-btn" type="button" aria-label="Mute sound" aria-pressed="false" title="Toggle Sound">
-          <span class="icon-sound-on" aria-hidden="true">🔊</span>
-          <span class="icon-sound-off hidden" aria-hidden="true">🔇</span>
+          <svg class="icon-svg icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg class="icon-svg icon-sound-off hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="22" y1="9" x2="16" y2="15"></line>
+            <line x1="16" y1="9" x2="22" y2="15"></line>
+          </svg>
         </button>
         <button id="pause-btn" class="icon-btn hidden" type="button" aria-label="Pause game" title="Pause">
-          <span aria-hidden="true">⏸</span>
+          <svg class="icon-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+            <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+          </svg>
         </button>
       </div>
     </header>
@@ -38,9 +49,13 @@
     <!-- Start Screen -->
     <section id="start-screen" class="overlay" aria-labelledby="game-title">
       <div class="panel">
+        <div class="panel-accent" aria-hidden="true"></div>
+        <div class="hero-emblem" aria-hidden="true">
+          <span class="emblem-core"></span>
+        </div>
         <p class="eyebrow">2D ENDLESS RUNNER</p>
         <h1 id="game-title" class="neon-title">NEON DASH</h1>
-        <p class="subtitle">Tap, Click, or Press <kbd>Space</kbd> to Jump<br>Double Jump Enabled</p>
+        <p class="subtitle">Tap, Click, or Press <kbd>Space</kbd> to Jump<br><span class="accent-hint">Double Jump Enabled</span></p>
         <p id="start-best" class="best-pill hidden">BEST: <span id="start-best-value">0</span></p>
         <button id="play-btn" class="primary-btn" type="button">PLAY</button>
       </div>
@@ -49,6 +64,7 @@
     <!-- Pause Screen -->
     <section id="pause-screen" class="overlay hidden" aria-labelledby="pause-title">
       <div class="panel">
+        <div class="panel-accent" aria-hidden="true"></div>
         <h2 id="pause-title" class="overlay-title">PAUSED</h2>
         <div class="button-stack">
           <button id="resume-btn" class="primary-btn" type="button">RESUME</button>
@@ -59,7 +75,8 @@
 
     <!-- Game Over Screen -->
     <section id="gameover-screen" class="overlay hidden" aria-labelledby="gameover-title">
-      <div class="panel">
+      <div class="panel panel-danger">
+        <div class="panel-accent panel-accent-danger" aria-hidden="true"></div>
         <h2 id="gameover-title" class="overlay-title danger-title">GAME OVER</h2>
         <p id="new-best-badge" class="new-best hidden">NEW HIGH SCORE!</p>
         <div class="stats-grid">
@@ -73,6 +90,7 @@
           </div>
         </div>
         <button id="restart-btn" class="primary-btn" type="button">RESTART</button>
+        <p class="micro-hint">Press <kbd>Space</kbd> to Restart</p>
       </div>
     </section>
   </main>
