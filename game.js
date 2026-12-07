@@ -585,7 +585,7 @@
       damage: 20,
       hitFlash: 0,
       atkTimer: 0,
-      specialTimer: v.behavior === "lightning" ? 3.0 : 1.0,
+      specialTimer: v.behavior === "lightning" && player.weaponId === "bow" ? 0 : 1.0,
       chargeTimer: 0,
       chargeVx: 0,
       chargeVy: 0,
@@ -765,7 +765,7 @@
 
     if (w.kind === "melee") {
       const isLv4Aoe = w.id === "greatsword" && lvl >= 4;
-      const range = isLv4Aoe ? 180 : w.range + (lvl - 1) * 12;
+      const range = isLv4Aoe ? 112 : w.range + (lvl - 1) * 12;
       const arc = isLv4Aoe ? Math.PI * 2 : w.arc;
       const dmg = w.damage + Math.floor((lvl - 1) / 2) + player.bonusDamage;
       sfx.playSlash(true);
@@ -1142,8 +1142,8 @@
           e.x += (dx / dist) * e.speed * dt + e.vx * dt;
           e.y += (dy / dist) * e.speed * dt + e.vy * dt;
           if (e.specialTimer <= 0 && (!isContinuousLightning || bossLightningRings.length === 0)) {
-            // 0s delay when player uses Bow; otherwise 3s for Lightning Lord and 1s for Crimson Lich
-            e.specialTimer = isContinuousLightning ? 0 : e.behavior === "lightning" ? 3.0 : 1.0;
+            // 0s delay when player uses Bow; 1s delay when Greatsword equipped (or Crimson Lich)
+            e.specialTimer = isContinuousLightning ? 0 : 1.0;
             if (e.behavior === "orb") {
               // Crimson Lich fires 5 dark orbs
               const baseAng = Math.atan2(dy, dx);
