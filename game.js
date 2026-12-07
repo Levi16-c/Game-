@@ -585,7 +585,7 @@
       damage: 20,
       hitFlash: 0,
       atkTimer: 0,
-      specialTimer: 1.0,
+      specialTimer: v.behavior === "lightning" ? 3.0 : 1.0,
       chargeTimer: 0,
       chargeVx: 0,
       chargeVy: 0,
@@ -1128,8 +1128,8 @@
           e.x += (dx / dist) * e.speed * dt + e.vx * dt;
           e.y += (dy / dist) * e.speed * dt + e.vy * dt;
           if (e.specialTimer <= 0) {
-            // 1 second delay after each boss attack before the next
-            e.specialTimer = 1.0;
+            // Lightning Lord has a 3s delay between attacks; Crimson Lich uses 1s
+            e.specialTimer = e.behavior === "lightning" ? 3.0 : 1.0;
             if (e.behavior === "orb") {
               // Crimson Lich fires 5 dark orbs
               const baseAng = Math.atan2(dy, dx);
