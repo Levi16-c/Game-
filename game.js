@@ -81,7 +81,7 @@
       kind: "melee",
       damage: 2,
       cooldown: 0.62,
-      range: 130,
+      range: 112,
       arc: 2.35,
       knockback: 320,
       color: "#ffd27d",
