@@ -549,8 +549,8 @@
   function spawnBoss(bossWaveNumber) {
     const variantIdx = (Math.floor(bossWaveNumber / 2) - 1) % BOSS_VARIANTS.length;
     const v = BOSS_VARIANTS[variantIdx];
-    // Boss always takes 30 hits of any weapon
-    const hp = 30;
+    // Boss always takes 50 hits of any weapon
+    const hp = 50;
 
     const angle = Math.random() * Math.PI * 2;
     const dist = 360;
@@ -655,16 +655,12 @@
 
   function openUpgradeModal() {
     state = STATE.UPGRADE;
-    const wName = WEAPONS[player.weaponId].name;
+    const wId = player.weaponId;
+    const wName = WEAPONS[wId].name;
+    const curLvl = player.weaponLevels[wId];
+    const isGreatswordMax = wId === "greatsword" && curLvl >= 4;
+
     const choices = [
-      {
-        title: `Sharpen ${wName}`,
-        desc: `Upgrade ${wName} to LV ${player.weaponLevels[player.weaponId] + 1} (+Damage & Reach)`,
-        apply: () => {
-          player.weaponLevels[player.weaponId] += 1;
-          syncWeaponUI();
-        },
-      },
       {
         title: "Crimson Frenzy",
         desc: "+18% Attack & Bow Fire Speed",
@@ -689,6 +685,21 @@
       },
     ];
 
+    if (!isGreatswordMax) {
+      const nextLvl = curLvl + 1;
+      const isLv4Aoe = wId === "greatsword" && nextLvl === 4;
+      choices.unshift({
+        title: `Sharpen ${wName}`,
+        desc: isLv4Aoe
+          ? `Upgrade GREATSWORD to LV 4 (MAX) — Unlocks 360° AOE Cleave!`
+          : `Upgrade ${wName} to LV ${nextLvl} (+Damage & Reach)`,
+        apply: () => {
+          player.weaponLevels[wId] = wId === "greatsword" ? Math.min(4, nextLvl) : nextLvl;
+          syncWeaponUI();
+        },
+      });
+    }
+
     // Pick 3 random upgrades
     const shuffled = choices.sort(() => Math.random() - 0.5).slice(0, 3);
     upgradeOptions.innerHTML = "";
@@ -712,8 +723,24 @@
   }
 
   // =========================================================================
-  // Combat: Attack, Bow Shoot, Bow AOE Ultimate, Dodge (Strictly Facing-Locked)
+  // Combat: Attack, Bow Shoot, Bow AOE Ultimate, Dodge (With Aim Assist)
   // =========================================================================
+  function findNearestEnemyAngle() {
+    let bestDist = Infinity;
+    let bestAngle = Math.atan2(player.facingY, player.facingX);
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      const dx = e.x - player.x;
+      const dy = e.y - player.y;
+      const d = dx * dx + dy * dy;
+      if (d < bestDist && d < 480 * 480) {
+        bestDist = d;
+        bestAngle = Math.atan2(dy, dx);
+      }
+    }
+    return bestAngle;
+  }
+
   function performAttack() {
     if (state !== STATE.PLAYING || player.attackCd > 0) return;
 
@@ -721,11 +748,14 @@
     const lvl = player.weaponLevels[player.weaponId];
     player.attackCd = w.cooldown / player.attackSpeedMult;
 
-    // Strictly locked to left-joystick / character facing direction (no aim assist)
-    const aimAngle = Math.atan2(player.facingY, player.facingX);
+    const aimAngle = findNearestEnemyAngle();
+    player.facingX = Math.cos(aimAngle);
+    player.facingY = Math.sin(aimAngle);
 
     if (w.kind === "melee") {
-      const range = w.range + (lvl - 1) * 10;
+      const isLv4Aoe = w.id === "greatsword" && lvl >= 4;
+      const range = isLv4Aoe ? 158 : w.range + (lvl - 1) * 10;
+      const arc = isLv4Aoe ? Math.PI * 2 : w.arc;
       const dmg = w.damage + Math.floor((lvl - 1) / 2) + player.bonusDamage;
       sfx.playSlash(true);
 
@@ -734,13 +764,23 @@
         y: player.y,
         angle: aimAngle,
         range,
-        arc: w.arc,
-        color: w.color,
+        arc,
+        color: isLv4Aoe ? "#f4a236" : w.color,
         life: w.slashDuration,
         maxLife: w.slashDuration,
       });
 
-      // Hit all skeletons inside the slash cone
+      if (isLv4Aoe) {
+        aoeZones.push({
+          x: player.x,
+          y: player.y,
+          radius: range,
+          life: 0.28,
+          maxLife: 0.28,
+        });
+      }
+
+      // Hit all skeletons inside the slash cone (or full 360° AOE at Greatsword LV 4)
       for (let i = enemies.length - 1; i >= 0; i--) {
         const e = enemies[i];
         const dx = e.x - player.x;
@@ -751,7 +791,7 @@
           let diff = angleTo - aimAngle;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
-          if (Math.abs(diff) <= w.arc * 0.58 || dist < player.radius + e.radius + 10) {
+          if (isLv4Aoe || Math.abs(diff) <= arc * 0.58 || dist < player.radius + e.radius + 10) {
             damageEnemy(e, i, dmg, dx, dy, w.knockback);
           }
         }
@@ -795,9 +835,24 @@
     shakeTimer = 0.28;
     shakeMag = 7;
 
-    // Centered along player's facing direction (no aim assist)
-    const targetX = player.x + player.facingX * 110;
-    const targetY = player.y + player.facingY * 110;
+    // AOE Crimson Arrow Rain with aim assist onto nearest enemy cluster
+    let targetX = player.x + player.facingX * 110;
+    let targetY = player.y + player.facingY * 110;
+    if (enemies.length > 0) {
+      let best = enemies[0];
+      let bestD = Infinity;
+      for (let i = 0; i < enemies.length; i++) {
+        const d = Math.hypot(enemies[i].x - player.x, enemies[i].y - player.y);
+        if (d < bestD) {
+          bestD = d;
+          best = enemies[i];
+        }
+      }
+      if (bestD < 420) {
+        targetX = best.x;
+        targetY = best.y;
+      }
+    }
 
     // Increased AOE radius
     const aoeRadius = 260 + (lvl - 1) * 24;
@@ -1166,8 +1221,12 @@
           showToast(`POTION +${pk.value} HP`);
         } else if (pk.kind === "weapon") {
           if (player.weaponId === pk.weaponId) {
-            player.weaponLevels[pk.weaponId] += 1;
-            showToast(`${WEAPONS[pk.weaponId].name} UPGRADED TO LV ${player.weaponLevels[pk.weaponId]}!`);
+            if (pk.weaponId === "greatsword" && player.weaponLevels.greatsword >= 4) {
+              showToast("GREATSWORD AT MAX LV 4!");
+            } else {
+              player.weaponLevels[pk.weaponId] += 1;
+              showToast(`${WEAPONS[pk.weaponId].name} UPGRADED TO LV ${player.weaponLevels[pk.weaponId]}!`);
+            }
           } else {
             player.weaponId = pk.weaponId;
             showToast(`EQUIPPED ${WEAPONS[pk.weaponId].name}!`);
