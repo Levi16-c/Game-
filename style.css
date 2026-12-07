@@ -233,33 +233,33 @@ body {
 }
 
 .hero-emblem {
-  width: 44px;
-  height: 44px;
+  width: 46px;
+  height: 46px;
   margin: 0.15rem auto 0.9rem;
-  border-radius: 10px;
+  border-radius: 50%;
   border: 2.5px solid var(--neon-cyan);
-  background: rgba(0, 245, 255, 0.1);
+  background: radial-gradient(circle at 35% 35%, rgba(0, 245, 255, 0.24), rgba(6, 44, 61, 0.9));
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 0 20px rgba(0, 245, 255, 0.55);
+  box-shadow: 0 0 22px rgba(0, 245, 255, 0.6);
   animation: emblemFloat 2.6s ease-in-out infinite;
 }
 
 .emblem-core {
   width: 18px;
   height: 18px;
-  border-radius: 4px;
+  border-radius: 50%;
   background: #a9fbff;
-  box-shadow: 0 0 10px var(--neon-cyan);
+  box-shadow: 0 0 12px var(--neon-cyan);
 }
 
 @keyframes emblemFloat {
   0%, 100% {
-    transform: translateY(0) rotate(0deg);
+    transform: translateY(0) scale(1);
   }
   50% {
-    transform: translateY(-5px) rotate(12deg);
+    transform: translateY(-5px) scale(1.04);
   }
 }
 

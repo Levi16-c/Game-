@@ -777,11 +777,14 @@
         player.jumpsLeft = 2;
         player.scaleX = 1.16;
         player.scaleY = 0.84;
-        const quarterTurn = Math.PI * 0.5;
-        player.targetRotation = Math.round(player.rotation / quarterTurn) * quarterTurn;
-        player.rotation = player.targetRotation;
+        player.targetRotation = player.rotation;
         spawnLandingSparks();
       }
+    } else {
+      // Continuously roll the ball along the neon track
+      const rollRate = speed / (player.size * 0.5);
+      player.rotation += rollRate * dt;
+      player.targetRotation = player.rotation;
     }
 
     // Running trail sparks & subtle afterimage trail
@@ -1096,28 +1099,27 @@
   function drawPlayer() {
     if (state === GAME_STATE.GAMEOVER) return;
 
-    // Motion afterimages
+    const radius = player.size * 0.5;
+
+    // Circular motion afterimages
     for (let i = 0; i < player.afterimages.length; i++) {
       const img = player.afterimages[i];
       const alpha = (img.life / img.maxLife) * 0.24;
-      const cx = img.x + player.size * 0.5;
-      const cy = img.y + player.size * 0.5;
-      const half = player.size * 0.5;
+      const cx = img.x + radius;
+      const cy = img.y + radius;
 
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.translate(cx, cy);
-      ctx.rotate(img.rotation);
       ctx.strokeStyle = img.color;
       ctx.lineWidth = 2;
-      drawRoundedRect(-half, -half, player.size, player.size, 6);
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
-    const cx = player.x + player.size * 0.5;
-    const cy = player.y + player.size * 0.5;
-    const half = player.size * 0.5;
+    const cx = player.x + radius;
+    const cy = player.y + radius;
     // Keep outer border signature cyan for instant player-vs-hazard contrast;
     // inner core reflects remaining jump charges (2: cyan, 1: gold, 0: magenta)
     const bodyColor = "#00f5ff";
@@ -1129,7 +1131,7 @@
     if (player.onGround) {
       ctx.translate(cx, player.y + player.size);
       ctx.scale(player.scaleX, player.scaleY);
-      ctx.translate(0, -half);
+      ctx.translate(0, -radius);
     } else {
       ctx.translate(cx, cy);
       ctx.scale(player.scaleX, player.scaleY);
@@ -1139,18 +1141,32 @@
     ctx.shadowColor = bodyColor;
     ctx.shadowBlur = 22;
 
-    // Outer neon body
+    // Outer glowing neon ball
     ctx.fillStyle = "#062c3d";
     ctx.strokeStyle = bodyColor;
     ctx.lineWidth = 3;
-    drawRoundedRect(-half, -half, player.size, player.size, 6);
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Inner glowing core reflects remaining jump charge
+    // Subtle rolling energy arcs inside the orb
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(0, 245, 255, 0.45)";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius - 5, -0.45, 0.85);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, radius - 5, Math.PI - 0.45, Math.PI + 0.85);
+    ctx.stroke();
+
+    // Inner glowing orb core reflects remaining jump charge
+    ctx.shadowColor = coreColor;
     ctx.shadowBlur = 10;
     ctx.fillStyle = coreColor;
-    drawRoundedRect(-half + 8, -half + 8, player.size - 16, player.size - 16, 3);
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.44, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
