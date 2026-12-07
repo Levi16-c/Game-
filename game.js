@@ -81,7 +81,7 @@
       kind: "melee",
       damage: 2,
       cooldown: 0.62,
-      range: 112,
+      range: 56,
       arc: 2.35,
       knockback: 320,
       color: "#ffd27d",
@@ -765,7 +765,7 @@
 
     if (w.kind === "melee") {
       const isLv4Aoe = w.id === "greatsword" && lvl >= 4;
-      const range = isLv4Aoe ? 158 : w.range + (lvl - 1) * 10;
+      const range = isLv4Aoe ? 102 : w.range + (lvl - 1) * 10;
       const arc = isLv4Aoe ? Math.PI * 2 : w.arc;
       const dmg = w.damage + Math.floor((lvl - 1) / 2) + player.bonusDamage;
       sfx.playSlash(true);
@@ -1124,12 +1124,20 @@
           e.x += e.chargeVx * dt;
           e.y += e.chargeVy * dt;
         } else {
-          e.specialTimer -= dt;
+          const isContinuousLightning = e.behavior === "lightning" && player.weaponId === "bow";
+          if (isContinuousLightning) {
+            // No delay between lightning attacks when player has Bow equipped
+            if (bossLightningRings.length === 0) {
+              e.specialTimer = 0;
+            }
+          } else {
+            e.specialTimer -= dt;
+          }
           e.x += (dx / dist) * e.speed * dt + e.vx * dt;
           e.y += (dy / dist) * e.speed * dt + e.vy * dt;
-          if (e.specialTimer <= 0) {
-            // Lightning Lord has a 3s delay between attacks; Crimson Lich uses 1s
-            e.specialTimer = e.behavior === "lightning" ? 3.0 : 1.0;
+          if (e.specialTimer <= 0 && (!isContinuousLightning || bossLightningRings.length === 0)) {
+            // 0s delay when player uses Bow; otherwise 3s for Lightning Lord and 1s for Crimson Lich
+            e.specialTimer = isContinuousLightning ? 0 : e.behavior === "lightning" ? 3.0 : 1.0;
             if (e.behavior === "orb") {
               // Crimson Lich fires 5 dark orbs
               const baseAng = Math.atan2(dy, dx);
