@@ -72,33 +72,9 @@
   };
 
   // Normal skeleton has 2 HP:
-  // - Longsword & Katana deal 1 base damage (2-shot normal skeletons)
-  // - Greatsword & Bow deal 2 base damage (1-shot normal skeletons)
+  // - Greatsword deals 2 base damage (1-shots normal skeletons)
+  // - Bow deals 1 base damage (2-shots normal skeletons), 7m (~196px) range
   const WEAPONS = {
-    longsword: {
-      id: "longsword",
-      name: "LONGSWORD",
-      kind: "melee",
-      damage: 1,
-      cooldown: 0.36,
-      range: 86,
-      arc: 1.55,
-      knockback: 185,
-      color: "#c8dcff",
-      slashDuration: 0.16,
-    },
-    katana: {
-      id: "katana",
-      name: "KATANA",
-      kind: "melee",
-      damage: 1,
-      cooldown: 0.22,
-      range: 78,
-      arc: 1.85,
-      knockback: 120,
-      color: "#7ce8ff",
-      slashDuration: 0.12,
-    },
     greatsword: {
       id: "greatsword",
       name: "GREATSWORD",
@@ -115,10 +91,10 @@
       id: "bow",
       name: "HUNTER BOW",
       kind: "ranged",
-      damage: 2,
+      damage: 1,
       cooldown: 0.42,
       projSpeed: 640,
-      maxRange: 280,
+      maxRange: 196,
       color: "#f4a236",
       ultCooldown: 7.0,
     },
@@ -353,7 +329,7 @@
   // Game State
   // =========================================================================
   let state = STATE.START;
-  let selectedStartWeapon = "longsword";
+  let selectedStartWeapon = "greatsword";
   let bestRecord = readJson(BEST_KEY, { wave: 1, kills: 0 });
   let lastTime = 0;
   let toastTimer = 0;
@@ -378,8 +354,8 @@
     speed: 225,
     facingX: 1,
     facingY: 0,
-    weaponId: "longsword",
-    weaponLevels: { longsword: 1, katana: 1, greatsword: 1, bow: 1 },
+    weaponId: "greatsword",
+    weaponLevels: { greatsword: 1, bow: 1 },
     attackCd: 0,
     dodgeCd: 0,
     dodgeDuration: 0,
@@ -518,7 +494,7 @@
     player.facingX = 1;
     player.facingY = 0;
     player.weaponId = selectedStartWeapon;
-    player.weaponLevels = { longsword: 1, katana: 1, greatsword: 1, bow: 1 };
+    player.weaponLevels = { greatsword: 1, bow: 1 };
     player.attackCd = 0;
     player.dodgeCd = 0;
     player.dodgeDuration = 0;
@@ -598,7 +574,7 @@
       damage: 20,
       hitFlash: 0,
       atkTimer: 0,
-      specialTimer: 2.2,
+      specialTimer: 1.0,
       chargeTimer: 0,
       chargeVx: 0,
       chargeVy: 0,
@@ -736,24 +712,8 @@
   }
 
   // =========================================================================
-  // Combat: Attack, Bow Shoot, Bow AOE Ultimate, Dodge
+  // Combat: Attack, Bow Shoot, Bow AOE Ultimate, Dodge (Strictly Facing-Locked)
   // =========================================================================
-  function findNearestEnemyAngle() {
-    let bestDist = Infinity;
-    let bestAngle = Math.atan2(player.facingY, player.facingX);
-    for (let i = 0; i < enemies.length; i++) {
-      const e = enemies[i];
-      const dx = e.x - player.x;
-      const dy = e.y - player.y;
-      const d = dx * dx + dy * dy;
-      if (d < bestDist && d < 520 * 520) {
-        bestDist = d;
-        bestAngle = Math.atan2(dy, dx);
-      }
-    }
-    return bestAngle;
-  }
-
   function performAttack() {
     if (state !== STATE.PLAYING || player.attackCd > 0) return;
 
@@ -761,14 +721,13 @@
     const lvl = player.weaponLevels[player.weaponId];
     player.attackCd = w.cooldown / player.attackSpeedMult;
 
-    const aimAngle = findNearestEnemyAngle();
-    player.facingX = Math.cos(aimAngle);
-    player.facingY = Math.sin(aimAngle);
+    // Strictly locked to left-joystick / character facing direction (no aim assist)
+    const aimAngle = Math.atan2(player.facingY, player.facingX);
 
     if (w.kind === "melee") {
       const range = w.range + (lvl - 1) * 10;
       const dmg = w.damage + Math.floor((lvl - 1) / 2) + player.bonusDamage;
-      sfx.playSlash(w.id === "greatsword");
+      sfx.playSlash(true);
 
       slashes.push({
         x: player.x,
@@ -798,7 +757,7 @@
         }
       }
     } else {
-      // Bow fires 1-shot piercing/fast arrows within ~10m (280px) range
+      // Bow deals 1 base dmg (2-hits normal skeletons) within 7m (196px) range
       sfx.playBow();
       const dmg = w.damage + Math.floor((lvl - 1) / 2) + player.bonusDamage;
       const arrowCount = lvl >= 3 ? 3 : 1;
@@ -836,26 +795,12 @@
     shakeTimer = 0.28;
     shakeMag = 7;
 
-    // AOE Crimson Arrow Rain around nearest cluster or player
-    let targetX = player.x + player.facingX * 140;
-    let targetY = player.y + player.facingY * 140;
-    if (enemies.length > 0) {
-      let best = enemies[0];
-      let bestD = Infinity;
-      for (let i = 0; i < enemies.length; i++) {
-        const d = Math.hypot(enemies[i].x - player.x, enemies[i].y - player.y);
-        if (d < bestD) {
-          bestD = d;
-          best = enemies[i];
-        }
-      }
-      if (bestD < 420) {
-        targetX = best.x;
-        targetY = best.y;
-      }
-    }
+    // Centered along player's facing direction (no aim assist)
+    const targetX = player.x + player.facingX * 110;
+    const targetY = player.y + player.facingY * 110;
 
-    const aoeRadius = 175 + (lvl - 1) * 18;
+    // Increased AOE radius
+    const aoeRadius = 260 + (lvl - 1) * 24;
     const ultDmg = 4 + lvl;
 
     aoeZones.push({
@@ -1075,16 +1020,17 @@
       const dist = Math.hypot(dx, dy) || 1;
 
       if (e.isBoss) {
-        e.specialTimer -= dt;
         if (e.chargeTimer > 0) {
           e.chargeTimer -= dt;
           e.x += e.chargeVx * dt;
           e.y += e.chargeVy * dt;
         } else {
+          e.specialTimer -= dt;
           e.x += (dx / dist) * e.speed * dt + e.vx * dt;
           e.y += (dy / dist) * e.speed * dt + e.vy * dt;
           if (e.specialTimer <= 0) {
-            e.specialTimer = 3.2;
+            // 1 second delay after each boss attack before the next
+            e.specialTimer = 1.0;
             if (e.behavior === "orb") {
               // Crimson Lich fires 5 dark orbs
               const baseAng = Math.atan2(dy, dx);
