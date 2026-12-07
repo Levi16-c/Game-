@@ -971,8 +971,14 @@
   }
 
   function damageEnemy(e, indexInArray, dmg, dx, dy, knockback, isUltimate = false) {
-    // Boss always takes 30 hits of any weapon (1 hit per normal attack)
-    const effectiveDmg = e.isBoss ? (isUltimate ? 3 : 1) : dmg;
+    // Boss damage per hit: Greatsword deals 5, Bow deals 2 (Bow Ultimate AOE deals 3)
+    const effectiveDmg = e.isBoss
+      ? isUltimate
+        ? 3
+        : player.weaponId === "greatsword"
+          ? 5
+          : 2
+      : dmg;
     e.hp -= effectiveDmg;
     e.hitFlash = 0.12;
     sfx.playHit();
