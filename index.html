@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#060711">
+  <title>Neon Dash</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="game-wrapper">
+    <canvas id="game-canvas" aria-label="Neon Dash endless runner game"></canvas>
+
+    <!-- Top HUD: Score, High Score, Mute & Pause -->
+    <header id="hud" aria-label="Game status and controls">
+      <div class="hud-scores">
+        <div class="score-box">
+          <span class="label">SCORE</span>
+          <span id="score-value" class="value">0</span>
+        </div>
+        <div class="score-box best-box">
+          <span class="label">BEST</span>
+          <span id="best-value" class="value">0</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="mute-btn" class="icon-btn" type="button" aria-label="Mute sound" aria-pressed="false" title="Toggle Sound">
+          <span class="icon-sound-on" aria-hidden="true">🔊</span>
+          <span class="icon-sound-off hidden" aria-hidden="true">🔇</span>
+        </button>
+        <button id="pause-btn" class="icon-btn hidden" type="button" aria-label="Pause game" title="Pause">
+          <span aria-hidden="true">⏸</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Start Screen -->
+    <section id="start-screen" class="overlay" aria-labelledby="game-title">
+      <div class="panel">
+        <p class="eyebrow">2D ENDLESS RUNNER</p>
+        <h1 id="game-title" class="neon-title">NEON DASH</h1>
+        <p class="subtitle">Tap, Click, or Press <kbd>Space</kbd> to Jump<br>Double Jump Enabled</p>
+        <p id="start-best" class="best-pill hidden">BEST: <span id="start-best-value">0</span></p>
+        <button id="play-btn" class="primary-btn" type="button">PLAY</button>
+      </div>
+    </section>
+
+    <!-- Pause Screen -->
+    <section id="pause-screen" class="overlay hidden" aria-labelledby="pause-title">
+      <div class="panel">
+        <h2 id="pause-title" class="overlay-title">PAUSED</h2>
+        <div class="button-stack">
+          <button id="resume-btn" class="primary-btn" type="button">RESUME</button>
+          <button id="pause-restart-btn" class="secondary-btn" type="button">RESTART</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game Over Screen -->
+    <section id="gameover-screen" class="overlay hidden" aria-labelledby="gameover-title">
+      <div class="panel">
+        <h2 id="gameover-title" class="overlay-title danger-title">GAME OVER</h2>
+        <p id="new-best-badge" class="new-best hidden">NEW HIGH SCORE!</p>
+        <div class="stats-grid">
+          <div class="stat-item">
+            <span class="label">SCORE</span>
+            <span id="final-score" class="stat-value">0</span>
+          </div>
+          <div class="stat-item">
+            <span class="label">BEST</span>
+            <span id="final-best" class="stat-value accent">0</span>
+          </div>
+        </div>
+        <button id="restart-btn" class="primary-btn" type="button">RESTART</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="game.js" defer></script>
+</body>
+</html>
