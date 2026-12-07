@@ -73,7 +73,7 @@
 
   // Normal skeleton has 2 HP:
   // - Greatsword deals 2 base damage (1-shots normal skeletons)
-  // - Bow deals 1 base damage (2-shots normal skeletons), 7m (~196px) range
+  // - Bow deals 1 base damage (2-shots normal skeletons), 5m (~140px) range
   const WEAPONS = {
     greatsword: {
       id: "greatsword",
@@ -81,7 +81,7 @@
       kind: "melee",
       damage: 2,
       cooldown: 0.62,
-      range: 56,
+      range: 130,
       arc: 2.35,
       knockback: 320,
       color: "#ffd27d",
@@ -94,7 +94,7 @@
       damage: 1,
       cooldown: 0.42,
       projSpeed: 640,
-      maxRange: 196,
+      maxRange: 140,
       color: "#f4a236",
       ultCooldown: 12.0,
     },
@@ -765,7 +765,7 @@
 
     if (w.kind === "melee") {
       const isLv4Aoe = w.id === "greatsword" && lvl >= 4;
-      const range = isLv4Aoe ? 102 : w.range + (lvl - 1) * 10;
+      const range = isLv4Aoe ? 180 : w.range + (lvl - 1) * 12;
       const arc = isLv4Aoe ? Math.PI * 2 : w.arc;
       const dmg = w.damage + Math.floor((lvl - 1) / 2) + player.bonusDamage;
       sfx.playSlash(true);
