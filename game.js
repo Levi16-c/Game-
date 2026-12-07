@@ -118,6 +118,7 @@
       damage: 2,
       cooldown: 0.42,
       projSpeed: 640,
+      maxRange: 280,
       color: "#f4a236",
       ultCooldown: 7.0,
     },
@@ -365,6 +366,7 @@
   let waveTotal = 20;
   let spawnCooldown = 0;
   let totalKills = 0;
+  let normalKills = 0;
   let bossActive = null;
 
   const player = {
@@ -504,7 +506,9 @@
     waveTotal = 20;
     spawnCooldown = 0.2;
     totalKills = 0;
+    normalKills = 0;
     bossActive = null;
+    advanceWaveIfReady.bossSpawnedForWave = null;
 
     player.x = 0;
     player.y = 0;
@@ -567,10 +571,10 @@
   }
 
   function spawnBoss(bossWaveNumber) {
-    const variantIdx = (Math.floor(bossWaveNumber / 5) - 1) % BOSS_VARIANTS.length;
+    const variantIdx = (Math.floor(bossWaveNumber / 2) - 1) % BOSS_VARIANTS.length;
     const v = BOSS_VARIANTS[variantIdx];
-    const scaleMult = 1 + Math.floor((bossWaveNumber - 5) / 5) * 0.45;
-    const hp = Math.round(v.hpBase * scaleMult);
+    // Boss always takes 30 hits of any weapon
+    const hp = 30;
 
     const angle = Math.random() * Math.PI * 2;
     const dist = 360;
@@ -613,10 +617,8 @@
   function advanceWaveIfReady() {
     if (waveKills < waveTotal) return;
 
-    // If a 5-wave milestone is cleared and no boss is alive yet, spawn ONE boss
-    if (wave % 5 === 0 && !bossActive) {
-      // Wait until the boss spawned for this 5th wave is slain?
-      // Trigger boss right when the 5th wave's 20 skeletons are killed:
+    // Spawn ONE big skeleton boss after every 2 waves cleared
+    if (wave % 2 === 0 && !bossActive) {
       if (!advanceWaveIfReady.bossSpawnedForWave || advanceWaveIfReady.bossSpawnedForWave !== wave) {
         advanceWaveIfReady.bossSpawnedForWave = wave;
         spawnBoss(wave);
@@ -642,6 +644,16 @@
   // =========================================================================
   // Drops & Upgrades
   // =========================================================================
+  function dropPotionItem(x, y, healAmount = 25) {
+    pickups.push({
+      kind: "potion",
+      value: healAmount,
+      x: Math.max(-ARENA_HALF + 40, Math.min(ARENA_HALF - 40, x)),
+      y: Math.max(-ARENA_HALF + 40, Math.min(ARENA_HALF - 40, y)),
+      life: 28,
+      bob: Math.random() * Math.PI * 2,
+    });
+  }
   function dropWeaponItem(x, y) {
     const id = WEAPON_IDS[Math.floor(Math.random() * WEAPON_IDS.length)];
     pickups.push({
@@ -786,7 +798,7 @@
         }
       }
     } else {
-      // Bow fires 1-shot piercing/fast arrows (multishot on upgrades)
+      // Bow fires 1-shot piercing/fast arrows within ~10m (280px) range
       sfx.playBow();
       const dmg = w.damage + Math.floor((lvl - 1) / 2) + player.bonusDamage;
       const arrowCount = lvl >= 3 ? 3 : 1;
@@ -803,7 +815,9 @@
           damage: dmg,
           pierce: lvl >= 2 ? 2 : 1,
           hitSet: new Set(),
-          life: 1.25,
+          distTraveled: 0,
+          maxRange: w.maxRange,
+          life: 1.0,
           color: w.color,
         });
       }
@@ -852,7 +866,7 @@
       maxLife: 0.75,
     });
 
-    // Also launch 12 radial crimson arrows + deal instant AOE damage
+    // Also launch 12 radial crimson arrows within bow range + deal instant AOE damage
     for (let i = 0; i < 12; i++) {
       const ang = (i / 12) * Math.PI * 2;
       projectiles.push({
@@ -864,6 +878,8 @@
         damage: 2 + Math.floor(lvl / 2),
         pierce: 2,
         hitSet: new Set(),
+        distTraveled: 0,
+        maxRange: w.maxRange,
         life: 0.9,
         color: "#ef4b53",
       });
@@ -874,7 +890,7 @@
       const dx = e.x - targetX;
       const dy = e.y - targetY;
       if (Math.hypot(dx, dy) <= aoeRadius + e.radius) {
-        damageEnemy(e, i, ultDmg, dx, dy, 240);
+        damageEnemy(e, i, ultDmg, dx, dy, 240, true);
       }
     }
     showToast("CRIMSON ARROW STORM!");
@@ -910,8 +926,10 @@
     }
   }
 
-  function damageEnemy(e, indexInArray, dmg, dx, dy, knockback) {
-    e.hp -= dmg;
+  function damageEnemy(e, indexInArray, dmg, dx, dy, knockback, isUltimate = false) {
+    // Boss always takes 30 hits of any weapon (1 hit per normal attack)
+    const effectiveDmg = e.isBoss ? (isUltimate ? 3 : 1) : dmg;
+    e.hp -= effectiveDmg;
     e.hitFlash = 0.12;
     sfx.playHit();
 
@@ -942,11 +960,16 @@
 
       if (e.isBoss) {
         bossActive = null;
-        dropWeaponItem(e.x + 20, e.y);
-        player.hp = Math.min(player.maxHp, player.hp + 25);
-        showToast(`${e.name} SLAIN!`);
+        dropWeaponItem(e.x + 24, e.y);
+        dropPotionItem(e.x - 24, e.y, 40);
+        showToast(`${e.name} SLAIN! POTION DROPPED`);
       } else {
         waveKills += 1;
+        normalKills += 1;
+        // Drop a Potion every 5 enemies slain
+        if (normalKills % 5 === 0) {
+          dropPotionItem(e.x, e.y, 25);
+        }
         // 10% chance for a skeleton to drop a weapon item on the ground
         if (Math.random() < 0.1) {
           dropWeaponItem(e.x, e.y);
@@ -1110,13 +1133,16 @@
       }
     }
 
-    // Update player arrows
+    // Update player arrows (enforce ~10m bow maxRange)
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const p = projectiles[i];
       p.life -= dt;
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      if (p.life <= 0) {
+      const stepX = p.vx * dt;
+      const stepY = p.vy * dt;
+      p.x += stepX;
+      p.y += stepY;
+      p.distTraveled = (p.distTraveled || 0) + Math.hypot(stepX, stepY);
+      if (p.life <= 0 || (p.maxRange && p.distTraveled >= p.maxRange)) {
         projectiles.splice(i, 1);
         continue;
       }
@@ -1159,7 +1185,7 @@
       }
     }
 
-    // Update pickups (XP shards & dropped weapons)
+    // Update pickups (XP shards, Potions & dropped weapons)
     for (let i = pickups.length - 1; i >= 0; i--) {
       const pk = pickups[i];
       pk.life -= dt;
@@ -1172,7 +1198,7 @@
       const dy = player.y - pk.y;
       const d = Math.hypot(dx, dy);
 
-      if (pk.kind === "xp" && d < 120) {
+      if ((pk.kind === "xp" || pk.kind === "potion") && d < 120) {
         pk.x += (dx / (d || 1)) * 310 * dt;
         pk.y += (dy / (d || 1)) * 310 * dt;
       }
@@ -1189,6 +1215,9 @@
             openUpgradeModal();
             return;
           }
+        } else if (pk.kind === "potion") {
+          player.hp = Math.min(player.maxHp, player.hp + pk.value);
+          showToast(`POTION +${pk.value} HP`);
         } else if (pk.kind === "weapon") {
           if (player.weaponId === pk.weaponId) {
             player.weaponLevels[pk.weaponId] += 1;
@@ -1347,7 +1376,7 @@
       ctx.restore();
     }
 
-    // Pickups (Soul XP shards & Dropped Weapons)
+    // Pickups (Soul XP shards, Potions & Dropped Weapons)
     for (let i = 0; i < pickups.length; i++) {
       const pk = pickups[i];
       const bobY = Math.sin(pk.bob) * 3;
@@ -1360,6 +1389,27 @@
         ctx.lineTo(pk.x - 5, pk.y + bobY);
         ctx.closePath();
         ctx.fill();
+      } else if (pk.kind === "potion") {
+        // Glowing ruby health Potion flask + "POTION" label
+        ctx.save();
+        ctx.translate(pk.x, pk.y + bobY);
+        ctx.fillStyle = "rgba(239, 75, 83, 0.25)";
+        ctx.beginPath();
+        ctx.arc(0, 0, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ef4b53";
+        ctx.strokeStyle = "#ffd27d";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(0, 2, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ffd27d";
+        ctx.fillRect(-3, -10, 6, 5);
+        ctx.font = "bold 8px system-ui";
+        ctx.textAlign = "center";
+        ctx.fillText("POTION", 0, -14);
+        ctx.restore();
       } else {
         const w = WEAPONS[pk.weaponId];
         ctx.save();
