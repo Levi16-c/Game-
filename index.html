@@ -3,29 +3,49 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#060711">
-  <title>Neon Dash</title>
+  <meta name="theme-color" content="#070d1d">
+  <title>Moonlit Crypt — Endless Gothic ARPG</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main id="game-wrapper">
-    <canvas id="game-canvas" aria-label="Neon Dash endless runner game"></canvas>
+    <canvas id="game-canvas" aria-label="Moonlit Crypt top-down ARPG canvas"></canvas>
 
-    <!-- Top HUD: Score, High Score, Speed/Mute & Pause -->
-    <header id="hud" aria-label="Game status and controls">
-      <div id="hud-scores" class="hud-scores">
-        <div class="score-box">
-          <span class="label">SCORE</span>
-          <span id="score-value" class="value">0</span>
+    <!-- Top HUD -->
+    <header id="hud" class="hidden" aria-label="Game status">
+      <div class="hud-left">
+        <div class="hp-wrap">
+          <div class="hp-header">
+            <span class="hud-label">VITALITY</span>
+            <span id="hp-text" class="hud-num">100 / 100</span>
+          </div>
+          <div class="bar-track hp-track">
+            <div id="hp-fill" class="bar-fill hp-fill" style="width: 100%"></div>
+          </div>
         </div>
-        <div class="score-box best-box">
-          <span class="label">BEST</span>
-          <span id="best-value" class="value">0</span>
+        <div class="xp-wrap">
+          <div class="bar-track xp-track">
+            <div id="xp-fill" class="bar-fill xp-fill" style="width: 0%"></div>
+          </div>
+          <span id="level-badge" class="level-badge">LVL 1</span>
         </div>
       </div>
 
-      <div class="hud-actions">
-        <button id="mute-btn" class="icon-btn" type="button" aria-label="Mute sound" aria-pressed="false" title="Toggle Sound">
+      <div class="hud-center">
+        <div class="wave-pill">
+          <span id="wave-text">WAVE 1</span>
+          <span class="dot">•</span>
+          <span id="enemies-text">20 LEFT</span>
+        </div>
+        <div id="weapon-pill" class="weapon-pill">LONGSWORD · LV 1</div>
+      </div>
+
+      <div class="hud-right">
+        <div class="kills-box">
+          <span class="hud-label">SLAIN</span>
+          <span id="kills-text" class="hud-num">0</span>
+        </div>
+        <button id="mute-btn" class="hud-icon-btn" type="button" aria-label="Toggle sound" aria-pressed="false">
           <svg class="icon-svg icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
             <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
@@ -37,7 +57,7 @@
             <line x1="16" y1="9" x2="22" y2="15"></line>
           </svg>
         </button>
-        <button id="pause-btn" class="icon-btn hidden" type="button" aria-label="Pause game" title="Pause">
+        <button id="pause-btn" class="hud-icon-btn" type="button" aria-label="Pause game">
           <svg class="icon-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <rect x="6" y="4" width="4" height="16" rx="1"></rect>
             <rect x="14" y="4" width="4" height="16" rx="1"></rect>
@@ -46,51 +66,133 @@
       </div>
     </header>
 
-    <!-- Start Screen -->
-    <section id="start-screen" class="overlay" aria-labelledby="game-title">
-      <div class="panel">
-        <div class="panel-accent" aria-hidden="true"></div>
-        <div class="hero-emblem" aria-hidden="true">
-          <span class="emblem-core"></span>
+    <!-- Boss Health Bar -->
+    <div id="boss-hud" class="boss-hud hidden" aria-live="polite">
+      <div class="boss-title-row">
+        <span id="boss-name" class="boss-name">BONE JUGGERNAUT</span>
+        <span id="boss-hp-text" class="boss-hp-text">50 / 50</span>
+      </div>
+      <div class="bar-track boss-track">
+        <div id="boss-hp-fill" class="bar-fill boss-fill" style="width: 100%"></div>
+      </div>
+    </div>
+
+    <!-- Pickup / Wave Toast -->
+    <div id="toast" class="toast hidden" aria-live="polite"></div>
+
+    <!-- Touch / On-screen ARPG Controls (Left Joystick + Right Action Buttons) -->
+    <div id="touch-controls" class="touch-controls hidden">
+      <div id="joystick-zone" class="joystick-zone" aria-label="Movement joystick">
+        <div id="joystick-base" class="joystick-base">
+          <div id="joystick-knob" class="joystick-knob"></div>
         </div>
-        <p class="eyebrow">2D ENDLESS RUNNER</p>
-        <h1 id="game-title" class="neon-title">NEON DASH</h1>
-        <p class="subtitle">Tap, Click, or Press <kbd>Space</kbd> to Jump<br><span class="accent-hint">Double Jump Enabled</span></p>
-        <p id="start-best" class="best-pill hidden">BEST: <span id="start-best-value">0</span></p>
-        <button id="play-btn" class="primary-btn" type="button">PLAY</button>
+      </div>
+
+      <div class="action-cluster">
+        <!-- Ultimate Button: ONLY shown when Bow is equipped -->
+        <button id="btn-ultimate" class="action-btn btn-ultimate hidden" type="button" aria-label="Bow Ultimate AOE">
+          <span class="btn-ring" id="ult-cooldown-ring"></span>
+          <svg class="action-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M12 2v20M5 7l7-5 7 5M5 17l7 5 7-5"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+          <span class="btn-tag">ULT</span>
+          <span id="ult-cd-text" class="cd-text hidden"></span>
+        </button>
+
+        <button id="btn-dodge" class="action-btn btn-dodge" type="button" aria-label="Dodge dash">
+          <svg class="action-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M13 4l6 8-6 8"/>
+            <path d="M5 12h14"/>
+          </svg>
+          <span class="btn-tag">DODGE</span>
+          <span id="dodge-cd-text" class="cd-text hidden"></span>
+        </button>
+
+        <button id="btn-attack" class="action-btn btn-attack" type="button" aria-label="Attack or Shoot">
+          <svg id="attack-icon-sword" class="action-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14.5 17.5L3 6V3h3l11.5 11.5"/>
+            <path d="M13 19l6-6"/>
+            <path d="M16 16l4 4"/>
+          </svg>
+          <svg id="attack-icon-bow" class="action-svg hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 5c-4 1-8 5-9 9"/>
+            <path d="M5 19L19 5"/>
+            <path d="M15 5h4v4"/>
+          </svg>
+          <span id="attack-tag" class="btn-tag">STRIKE</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Start / First Weapon Choice Screen -->
+    <section id="start-screen" class="overlay" aria-labelledby="game-title">
+      <div class="gothic-panel start-panel">
+        <p class="eyebrow">ENDLESS GOTHIC SURVIVOR</p>
+        <h1 id="game-title" class="gothic-title">MOONLIT CRYPT</h1>
+        <p class="lore-sub">Choose your starting weapon to enter the cursed manor grounds.</p>
+
+        <div id="weapon-choices" class="weapon-grid" role="radiogroup" aria-label="Starting weapon choice">
+          <button class="weapon-card selected" type="button" data-weapon="longsword">
+            <span class="w-name">LONGSWORD</span>
+            <span class="w-meta">Balanced · 2-Hit Kill</span>
+          </button>
+          <button class="weapon-card" type="button" data-weapon="katana">
+            <span class="w-name">KATANA</span>
+            <span class="w-meta">Swift Slash · 2-Hit Kill</span>
+          </button>
+          <button class="weapon-card" type="button" data-weapon="greatsword">
+            <span class="w-name">GREATSWORD</span>
+            <span class="w-meta">Heavy Cleave · 1-Shot</span>
+          </button>
+          <button class="weapon-card" type="button" data-weapon="bow">
+            <span class="w-name">HUNTER BOW</span>
+            <span class="w-meta">1-Shot + AOE Ultimate</span>
+          </button>
+        </div>
+
+        <p id="best-record" class="best-record hidden">BEST: WAVE <span id="best-wave-val">1</span> · <span id="best-kills-val">0</span> SLAIN</p>
+        <button id="start-btn" class="gothic-btn primary" type="button">ENTER THE CRYPT</button>
+        <p class="controls-note">Joystick / WASD to Move · Right Buttons / Space, Shift, E to Fight &amp; Dodge</p>
+      </div>
+    </section>
+
+    <!-- Level Up / Weapon Upgrade Modal -->
+    <section id="upgrade-screen" class="overlay hidden" aria-labelledby="upgrade-title">
+      <div class="gothic-panel">
+        <p class="eyebrow">SOUL HARVESTED</p>
+        <h2 id="upgrade-title" class="panel-heading">CHOOSE AN UPGRADE</h2>
+        <div id="upgrade-options" class="upgrade-list"></div>
       </div>
     </section>
 
     <!-- Pause Screen -->
     <section id="pause-screen" class="overlay hidden" aria-labelledby="pause-title">
-      <div class="panel">
-        <div class="panel-accent" aria-hidden="true"></div>
-        <h2 id="pause-title" class="overlay-title">PAUSED</h2>
-        <div class="button-stack">
-          <button id="resume-btn" class="primary-btn" type="button">RESUME</button>
-          <button id="pause-restart-btn" class="secondary-btn" type="button">RESTART</button>
+      <div class="gothic-panel compact-panel">
+        <h2 id="pause-title" class="panel-heading">PAUSED</h2>
+        <div class="btn-stack">
+          <button id="resume-btn" class="gothic-btn primary" type="button">RESUME</button>
+          <button id="pause-restart-btn" class="gothic-btn secondary" type="button">NEW RUN</button>
         </div>
       </div>
     </section>
 
     <!-- Game Over Screen -->
     <section id="gameover-screen" class="overlay hidden" aria-labelledby="gameover-title">
-      <div class="panel panel-danger">
-        <div class="panel-accent panel-accent-danger" aria-hidden="true"></div>
-        <h2 id="gameover-title" class="overlay-title danger-title">GAME OVER</h2>
-        <p id="new-best-badge" class="new-best hidden">NEW HIGH SCORE!</p>
-        <div class="stats-grid">
-          <div class="stat-item">
-            <span class="label">SCORE</span>
-            <span id="final-score" class="stat-value">0</span>
+      <div class="gothic-panel compact-panel danger-panel">
+        <p class="eyebrow crimson">CONSUMED BY THE NIGHT</p>
+        <h2 id="gameover-title" class="panel-heading">YOU FELL</h2>
+        <div class="summary-grid">
+          <div class="summary-cell">
+            <span class="hud-label">WAVE</span>
+            <span id="final-wave" class="summary-val">1</span>
           </div>
-          <div class="stat-item">
-            <span class="label">BEST</span>
-            <span id="final-best" class="stat-value accent">0</span>
+          <div class="summary-cell">
+            <span class="hud-label">SKELETONS SLAIN</span>
+            <span id="final-kills" class="summary-val">0</span>
           </div>
         </div>
-        <button id="restart-btn" class="primary-btn" type="button">RESTART</button>
-        <p class="micro-hint">Press <kbd>Space</kbd> to Restart</p>
+        <button id="restart-btn" class="gothic-btn primary" type="button">RISE AGAIN</button>
       </div>
     </section>
   </main>
