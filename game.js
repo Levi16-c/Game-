@@ -96,7 +96,7 @@
       projSpeed: 640,
       maxRange: 196,
       color: "#f4a236",
-      ultCooldown: 7.0,
+      ultCooldown: 12.0,
     },
   };
 
@@ -226,6 +226,29 @@
         osc.start(t);
         osc.stop(t + 0.31);
       });
+
+      // Thunderclap noise burst for lightning storm
+      const duration = 0.38;
+      const sampleCount = Math.floor(c.sampleRate * duration);
+      const buffer = c.createBuffer(1, sampleCount, c.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < sampleCount; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / sampleCount, 1.4);
+      }
+      const noise = c.createBufferSource();
+      noise.buffer = buffer;
+      const filter = c.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(1600, now);
+      filter.frequency.exponentialRampToValueAtTime(140, now + duration);
+      const nGain = c.createGain();
+      nGain.gain.setValueAtTime(0.22, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      noise.connect(filter);
+      filter.connect(nGain);
+      nGain.connect(c.destination);
+      noise.start(now);
+      noise.stop(now + duration);
     }
 
     playDodge() {
@@ -376,6 +399,8 @@
   let enemyProjectiles = [];
   let slashes = [];
   let aoeZones = [];
+  let lightningBolts = [];
+  let lightningFlash = 0;
   let pickups = [];
   let particles = [];
 
@@ -512,6 +537,8 @@
     enemyProjectiles = [];
     slashes = [];
     aoeZones = [];
+    lightningBolts = [];
+    lightningFlash = 0;
     pickups = [];
     particles = [];
 
@@ -823,6 +850,28 @@
     }
   }
 
+  function spawnLightningBolt(targetX, targetY) {
+    const segments = [];
+    let curX = targetX + (Math.random() - 0.5) * 60;
+    let curY = targetY - 340;
+    const steps = 7;
+    segments.push({ x: curX, y: curY });
+    for (let s = 1; s < steps; s++) {
+      const t = s / steps;
+      curX = targetX + (Math.random() - 0.5) * 44 * (1 - t);
+      curY = targetY - 340 * (1 - t);
+      segments.push({ x: curX, y: curY });
+    }
+    segments.push({ x: targetX, y: targetY });
+    lightningBolts.push({
+      segments,
+      x: targetX,
+      y: targetY,
+      life: 0.32,
+      maxLife: 0.32,
+    });
+  }
+
   function performBowUltimate() {
     if (state !== STATE.PLAYING) return;
     if (player.weaponId !== "bow") return; // Only active when Bow is equipped
@@ -830,10 +879,11 @@
 
     const w = WEAPONS.bow;
     const lvl = player.weaponLevels.bow;
-    player.ultCd = Math.max(4.5, w.ultCooldown - (lvl - 1) * 0.5);
+    player.ultCd = Math.max(9.5, w.ultCooldown - (lvl - 1) * 0.5);
     sfx.playUltimate();
-    shakeTimer = 0.28;
-    shakeMag = 7;
+    shakeTimer = 0.32;
+    shakeMag = 8;
+    lightningFlash = 0.25;
 
     // AOE Crimson Arrow Rain with aim assist onto nearest enemy cluster
     let targetX = player.x + player.facingX * 110;
@@ -864,7 +914,16 @@
       radius: aoeRadius,
       life: 0.75,
       maxLife: 0.75,
+      isLightning: true,
     });
+
+    // Spawn lightning storm bolts striking across the AOE zone
+    spawnLightningBolt(targetX, targetY);
+    for (let b = 0; b < 7; b++) {
+      const ang = Math.random() * Math.PI * 2;
+      const r = Math.random() * aoeRadius * 0.88;
+      spawnLightningBolt(targetX + Math.cos(ang) * r, targetY + Math.sin(ang) * r);
+    }
 
     // Also launch 12 radial crimson arrows within bow range + deal instant AOE damage
     for (let i = 0; i < 12; i++) {
@@ -890,10 +949,11 @@
       const dx = e.x - targetX;
       const dy = e.y - targetY;
       if (Math.hypot(dx, dy) <= aoeRadius + e.radius) {
+        spawnLightningBolt(e.x, e.y);
         damageEnemy(e, i, ultDmg, dx, dy, 240, true);
       }
     }
-    showToast("CRIMSON ARROW STORM!");
+    showToast("LIGHTNING ARROW STORM!");
   }
 
   function performDodge() {
@@ -1236,7 +1296,8 @@
       }
     }
 
-    // Update visual slashes, AOE rings, particles
+    // Update visual slashes, AOE rings, lightning bolts, particles
+    if (lightningFlash > 0) lightningFlash = Math.max(0, lightningFlash - dt);
     for (let i = slashes.length - 1; i >= 0; i--) {
       slashes[i].life -= dt;
       if (slashes[i].life <= 0) slashes.splice(i, 1);
@@ -1244,6 +1305,10 @@
     for (let i = aoeZones.length - 1; i >= 0; i--) {
       aoeZones[i].life -= dt;
       if (aoeZones[i].life <= 0) aoeZones.splice(i, 1);
+    }
+    for (let i = lightningBolts.length - 1; i >= 0; i--) {
+      lightningBolts[i].life -= dt;
+      if (lightningBolts[i].life <= 0) lightningBolts.splice(i, 1);
     }
     for (let i = particles.length - 1; i >= 0; i--) {
       const pt = particles[i];
@@ -1370,14 +1435,43 @@
       const z = aoeZones[i];
       const alpha = z.life / z.maxLife;
       ctx.save();
-      ctx.globalAlpha = alpha * 0.45;
-      ctx.fillStyle = "rgba(201, 51, 59, 0.3)";
-      ctx.strokeStyle = "#ef4b53";
+      ctx.globalAlpha = alpha * 0.5;
+      ctx.fillStyle = z.isLightning ? "rgba(124, 184, 255, 0.28)" : "rgba(201, 51, 59, 0.3)";
+      ctx.strokeStyle = z.isLightning ? "#9ad1ff" : "#ef4b53";
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      ctx.restore();
+    }
+
+    // Lightning Storm Bolts
+    for (let i = 0; i < lightningBolts.length; i++) {
+      const b = lightningBolts[i];
+      const alpha = b.life / b.maxLife;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      // Outer electric glow
+      ctx.strokeStyle = "#7cb8ff";
+      ctx.lineWidth = 6;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      b.segments.forEach((pt, idx) => {
+        if (idx === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      });
+      ctx.stroke();
+      // White-hot inner core
+      ctx.strokeStyle = "#f2fbff";
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      // Impact ring
+      ctx.fillStyle = "rgba(154, 209, 255, 0.45)";
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, 18 * (1 - alpha * 0.5), 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
@@ -1572,6 +1666,12 @@
     }
 
     ctx.restore();
+
+    // Brief sky flash during Bow Lightning Storm
+    if (lightningFlash > 0) {
+      ctx.fillStyle = `rgba(190, 226, 255, ${(lightningFlash * 0.65).toFixed(2)})`;
+      ctx.fillRect(0, 0, viewW, viewH);
+    }
   }
 
   function loop(ts) {
