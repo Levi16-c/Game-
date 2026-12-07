@@ -104,17 +104,8 @@
 
   const BOSS_VARIANTS = [
     {
-      name: "BONE JUGGERNAUT",
-      hpBase: 28,
-      speed: 78,
-      radius: 34,
-      color: "#d4dce8",
-      accent: "#f4a236",
-      behavior: "charge",
-    },
-    {
       name: "CRIMSON LICH",
-      hpBase: 24,
+      hpBase: 50,
       speed: 68,
       radius: 31,
       color: "#e6b8c4",
@@ -122,22 +113,13 @@
       behavior: "orb",
     },
     {
-      name: "PLAGUE REAPER",
-      hpBase: 26,
-      speed: 98,
-      radius: 32,
-      color: "#b7e4c7",
-      accent: "#64dfdf",
-      behavior: "lunge",
-    },
-    {
-      name: "DREAD KNIGHT",
-      hpBase: 34,
-      speed: 82,
-      radius: 35,
-      color: "#adb5bd",
-      accent: "#c9333b",
-      behavior: "slam",
+      name: "LIGHTNING LORD",
+      hpBase: 50,
+      speed: 74,
+      radius: 33,
+      color: "#b8dcff",
+      accent: "#7cb8ff",
+      behavior: "lightning",
     },
   ];
 
@@ -400,6 +382,7 @@
   let slashes = [];
   let aoeZones = [];
   let lightningBolts = [];
+  let bossLightningRings = [];
   let lightningFlash = 0;
   let pickups = [];
   let particles = [];
@@ -538,6 +521,7 @@
     slashes = [];
     aoeZones = [];
     lightningBolts = [];
+    bossLightningRings = [];
     lightningFlash = 0;
     pickups = [];
     particles = [];
@@ -1161,11 +1145,19 @@
                   damage: 14,
                 });
               }
-            } else {
-              // Boss charge/lunge
-              e.chargeTimer = 0.35;
-              e.chargeVx = (dx / dist) * 340;
-              e.chargeVy = (dy / dist) * 340;
+            } else if (e.behavior === "lightning") {
+              // Lightning Lord spawns a telegraphed spreading circle attack
+              // Gives the player ~0.9s while spreading to dodge out of range
+              bossLightningRings.push({
+                x: e.x,
+                y: e.y,
+                radius: 26,
+                maxRadius: 215,
+                elapsed: 0,
+                spreadDuration: 0.9,
+                damage: 18,
+                detonated: false,
+              });
             }
           }
         }
@@ -1219,6 +1211,39 @@
             break;
           }
         }
+      }
+    }
+
+    // Update Boss Spreading Lightning Circle Attacks
+    for (let i = bossLightningRings.length - 1; i >= 0; i--) {
+      const r = bossLightningRings[i];
+      r.elapsed += dt;
+      const progress = Math.min(1, r.elapsed / r.spreadDuration);
+      r.radius = 26 + (r.maxRadius - 26) * progress;
+
+      if (progress >= 1 && !r.detonated) {
+        r.detonated = true;
+        sfx.playUltimate();
+        for (let b = 0; b < 6; b++) {
+          const ang = (b / 6) * Math.PI * 2;
+          spawnLightningBolt(
+            r.x + Math.cos(ang) * (r.maxRadius * 0.72),
+            r.y + Math.sin(ang) * (r.maxRadius * 0.72)
+          );
+        }
+        if (Math.hypot(player.x - r.x, player.y - r.y) <= r.maxRadius + player.radius && player.invulnTimer <= 0) {
+          player.hp -= r.damage;
+          player.invulnTimer = 0.45;
+          shakeTimer = 0.24;
+          shakeMag = 7;
+          sfx.playHit();
+          if (player.hp <= 0) {
+            player.hp = 0;
+            endGame();
+            return;
+          }
+        }
+        bossLightningRings.splice(i, 1);
       }
     }
 
@@ -1623,6 +1648,31 @@
       ctx.beginPath();
       ctx.moveTo(-12, 0);
       ctx.lineTo(10, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Boss Spreading Lightning Circle Telegraph & Wavefront
+    for (let i = 0; i < bossLightningRings.length; i++) {
+      const r = bossLightningRings[i];
+      const progress = Math.min(1, r.elapsed / r.spreadDuration);
+      ctx.save();
+      // Outer warning boundary so player sees the full danger circle and has room to dodge
+      ctx.setLineDash([8, 6]);
+      ctx.strokeStyle = "rgba(124, 184, 255, 0.7)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.maxRadius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Spreading inner lightning wavefront
+      ctx.setLineDash([]);
+      ctx.fillStyle = `rgba(124, 184, 255, ${(0.12 + progress * 0.2).toFixed(2)})`;
+      ctx.strokeStyle = "#d6eeff";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+      ctx.fill();
       ctx.stroke();
       ctx.restore();
     }
