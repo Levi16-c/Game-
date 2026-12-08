@@ -407,6 +407,7 @@
   // Input state (Joystick + Keyboard + Action buttons)
   const keys = new Set();
   const joystick = { active: false, pointerId: null, dx: 0, dy: 0 };
+  let isAttackHeld = false;
 
   // =========================================================================
   // UI Sync
@@ -490,14 +491,15 @@
 
       if (id === "greatsword" || id === "bow") {
         const isEquipped = player.weaponId === id;
-        const isMaxGs = id === "greatsword" && isEquipped && player.weaponLevels.greatsword >= 4;
+        const maxLvl = id === "greatsword" ? 4 : 7;
+        const isMaxLvl = isEquipped && player.weaponLevels[id] >= maxLvl;
         nameEl.textContent = WEAPONS[id].name;
-        descEl.textContent = isMaxGs
-          ? "Already Equipped (MAX LV 4)"
+        descEl.textContent = isMaxLvl
+          ? `Already Equipped (MAX LV ${maxLvl})`
           : isEquipped
             ? `Upgrade to LV ${player.weaponLevels[id] + 1}`
             : "Swap & Equip Weapon";
-        btn.disabled = player.gold < price || isMaxGs;
+        btn.disabled = player.gold < price || isMaxLvl;
       } else if (id === "potion") {
         btn.disabled = player.gold < price || player.hp >= player.maxHp;
       } else if (id === "armor") {
@@ -510,6 +512,7 @@
 
   function syncScreens() {
     const activePlay = state === STATE.PLAYING;
+    if (!activePlay) isAttackHeld = false;
     startScreen.classList.toggle("hidden", state !== STATE.START);
     upgradeScreen.classList.toggle("hidden", state !== STATE.UPGRADE);
     shopScreen.classList.toggle("hidden", state !== STATE.SHOP);
@@ -738,7 +741,8 @@
     const wId = player.weaponId;
     const wName = WEAPONS[wId].name;
     const curLvl = player.weaponLevels[wId];
-    const isGreatswordMax = wId === "greatsword" && curLvl >= 4;
+    const maxLvl = wId === "greatsword" ? 4 : 7;
+    const isWeaponMax = curLvl >= maxLvl;
 
     const choices = [
       {
@@ -765,16 +769,21 @@
       },
     ];
 
-    if (!isGreatswordMax) {
+    if (!isWeaponMax) {
       const nextLvl = curLvl + 1;
-      const isLv4Aoe = wId === "greatsword" && nextLvl === 4;
+      let desc = `Upgrade ${wName} to LV ${nextLvl} (+Damage & Reach)`;
+      if (wId === "greatsword" && nextLvl === 4) {
+        desc = "Upgrade GREATSWORD to LV 4 (MAX) — Unlocks 360° AOE Cleave!";
+      } else if (wId === "bow" && nextLvl === 6) {
+        desc = "Upgrade HUNTER BOW to LV 6 — +3m Arrow Range!";
+      } else if (wId === "bow" && nextLvl === 7) {
+        desc = "Upgrade HUNTER BOW to LV 7 (MAX) — Hold Fire to Continuously Shoot!";
+      }
       choices.unshift({
         title: `Sharpen ${wName}`,
-        desc: isLv4Aoe
-          ? `Upgrade GREATSWORD to LV 4 (MAX) — Unlocks 360° AOE Cleave!`
-          : `Upgrade ${wName} to LV ${nextLvl} (+Damage & Reach)`,
+        desc,
         apply: () => {
-          player.weaponLevels[wId] = wId === "greatsword" ? Math.min(4, nextLvl) : nextLvl;
+          player.weaponLevels[wId] = Math.min(maxLvl, nextLvl);
           syncWeaponUI();
         },
       });
@@ -877,9 +886,10 @@
         }
       }
     } else {
-      // Bow deals 1 base dmg (2-hits normal skeletons) within 7m (196px) range
+      // Bow deals 1 base dmg (2-hits normal skeletons) within 5m (140px), or +3m (224px) at LV 6+
       sfx.playBow();
       const dmg = w.damage + Math.floor((lvl - 1) / 2) + player.bonusDamage;
+      const bowRange = w.maxRange + (lvl >= 6 ? 84 : 0);
       const arrowCount = lvl >= 3 ? 3 : 1;
       const spreadStep = 0.14;
       for (let a = 0; a < arrowCount; a++) {
@@ -895,7 +905,7 @@
           pierce: lvl >= 2 ? 2 : 1,
           hitSet: new Set(),
           distTraveled: 0,
-          maxRange: w.maxRange,
+          maxRange: bowRange,
           life: 1.0,
           color: w.color,
         });
@@ -1165,6 +1175,15 @@
     if (player.dodgeCd > 0) player.dodgeCd = Math.max(0, player.dodgeCd - dt);
     if (player.ultCd > 0) player.ultCd = Math.max(0, player.ultCd - dt);
     if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+
+    // At Bow LV 7, holding the fire button (or Space/J) continuously shoots
+    if (
+      player.weaponId === "bow" &&
+      player.weaponLevels.bow >= 7 &&
+      (isAttackHeld || keys.has("Space") || keys.has("KeyJ"))
+    ) {
+      performAttack();
+    }
 
     // Player movement / Dodge dash
     if (player.dodgeDuration > 0) {
@@ -1449,9 +1468,10 @@
           player.hp = Math.min(player.maxHp, player.hp + pk.value);
           showToast(`POTION +${pk.value} HP`);
         } else if (pk.kind === "weapon") {
+          const maxLvl = pk.weaponId === "greatsword" ? 4 : 7;
           if (player.weaponId === pk.weaponId) {
-            if (pk.weaponId === "greatsword" && player.weaponLevels.greatsword >= 4) {
-              showToast("GREATSWORD AT MAX LV 4!");
+            if (player.weaponLevels[pk.weaponId] >= maxLvl) {
+              showToast(`${WEAPONS[pk.weaponId].name} AT MAX LV ${maxLvl}!`);
             } else {
               player.weaponLevels[pk.weaponId] += 1;
               showToast(`${WEAPONS[pk.weaponId].name} UPGRADED TO LV ${player.weaponLevels[pk.weaponId]}!`);
@@ -1946,8 +1966,19 @@
 
   btnAttack.addEventListener("pointerdown", (e) => {
     e.preventDefault();
+    isAttackHeld = true;
     performAttack();
   });
+
+  function releaseAttackHold() {
+    isAttackHeld = false;
+  }
+
+  btnAttack.addEventListener("pointerup", releaseAttackHold);
+  btnAttack.addEventListener("pointercancel", releaseAttackHold);
+  btnAttack.addEventListener("pointerleave", releaseAttackHold);
+  window.addEventListener("pointerup", releaseAttackHold);
+  window.addEventListener("blur", releaseAttackHold);
 
   btnDodge.addEventListener("pointerdown", (e) => {
     e.preventDefault();
@@ -2044,7 +2075,8 @@
       if (player.gold < price) return;
 
       if (id === "greatsword" || id === "bow") {
-        if (id === "greatsword" && player.weaponId === "greatsword" && player.weaponLevels.greatsword >= 4) {
+        const maxLvl = id === "greatsword" ? 4 : 7;
+        if (player.weaponId === id && player.weaponLevels[id] >= maxLvl) {
           return;
         }
         player.gold -= price;
