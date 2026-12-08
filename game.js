@@ -16,6 +16,7 @@
   const waveText = document.getElementById("wave-text");
   const enemiesText = document.getElementById("enemies-text");
   const weaponPill = document.getElementById("weapon-pill");
+  const goldText = document.getElementById("gold-text");
   const killsText = document.getElementById("kills-text");
 
   const bossHud = document.getElementById("boss-hud");
@@ -39,6 +40,10 @@
   const startScreen = document.getElementById("start-screen");
   const upgradeScreen = document.getElementById("upgrade-screen");
   const upgradeOptions = document.getElementById("upgrade-options");
+  const shopScreen = document.getElementById("shop-screen");
+  const shopGoldVal = document.getElementById("shop-gold-val");
+  const shopItemBtns = Array.from(document.querySelectorAll(".shop-item-btn"));
+  const shopCloseBtn = document.getElementById("shop-close-btn");
   const pauseScreen = document.getElementById("pause-screen");
   const gameoverScreen = document.getElementById("gameover-screen");
 
@@ -50,6 +55,7 @@
   const finalKillsEl = document.getElementById("final-kills");
 
   const startBtn = document.getElementById("start-btn");
+  const shopBtn = document.getElementById("shop-btn");
   const muteBtn = document.getElementById("mute-btn");
   const soundOnIcon = muteBtn.querySelector(".icon-sound-on");
   const soundOffIcon = muteBtn.querySelector(".icon-sound-off");
@@ -67,8 +73,16 @@
     START: "start",
     PLAYING: "playing",
     UPGRADE: "upgrade",
+    SHOP: "shop",
     PAUSED: "paused",
     GAMEOVER: "gameover",
+  };
+
+  const SHOP_PRICES = {
+    greatsword: 100,
+    bow: 100,
+    potion: 50,
+    armor: 300,
   };
 
   // Normal skeleton has 2 HP:
@@ -348,6 +362,7 @@
   let spawnCooldown = 0;
   let totalKills = 0;
   let normalKills = 0;
+  let bossKillCounts = { "CRIMSON LICH": 0, "LIGHTNING LORD": 0 };
   let bossActive = null;
 
   const player = {
@@ -356,6 +371,8 @@
     radius: 16,
     hp: 100,
     maxHp: 100,
+    armorReduction: 0,
+    gold: 0,
     speed: 225,
     facingX: 1,
     facingY: 0,
@@ -428,6 +445,7 @@
     const remaining = Math.max(0, waveTotal - waveKills);
     waveText.textContent = `WAVE ${wave}`;
     enemiesText.textContent = bossActive ? "BOSS!" : `${remaining} LEFT`;
+    goldText.textContent = String(player.gold);
     killsText.textContent = String(totalKills);
 
     if (bossActive && bossActive.hp > 0) {
@@ -462,15 +480,46 @@
     }
   }
 
+  function syncShopUI() {
+    shopGoldVal.textContent = String(player.gold);
+    shopItemBtns.forEach((btn) => {
+      const id = btn.dataset.shop;
+      const price = SHOP_PRICES[id];
+      const nameEl = btn.querySelector(".shop-item-name");
+      const descEl = btn.querySelector(".shop-item-desc");
+
+      if (id === "greatsword" || id === "bow") {
+        const isEquipped = player.weaponId === id;
+        const isMaxGs = id === "greatsword" && isEquipped && player.weaponLevels.greatsword >= 4;
+        nameEl.textContent = WEAPONS[id].name;
+        descEl.textContent = isMaxGs
+          ? "Already Equipped (MAX LV 4)"
+          : isEquipped
+            ? `Upgrade to LV ${player.weaponLevels[id] + 1}`
+            : "Swap & Equip Weapon";
+        btn.disabled = player.gold < price || isMaxGs;
+      } else if (id === "potion") {
+        btn.disabled = player.gold < price || player.hp >= player.maxHp;
+      } else if (id === "armor") {
+        const pct = Math.round(player.armorReduction * 100);
+        descEl.textContent = `+30 Max HP & +15% Reduction (Current: ${pct}%)`;
+        btn.disabled = player.gold < price;
+      }
+    });
+  }
+
   function syncScreens() {
     const activePlay = state === STATE.PLAYING;
     startScreen.classList.toggle("hidden", state !== STATE.START);
     upgradeScreen.classList.toggle("hidden", state !== STATE.UPGRADE);
+    shopScreen.classList.toggle("hidden", state !== STATE.SHOP);
     pauseScreen.classList.toggle("hidden", state !== STATE.PAUSED);
     gameoverScreen.classList.toggle("hidden", state !== STATE.GAMEOVER);
 
     hud.classList.toggle("hidden", state === STATE.START);
     touchControls.classList.toggle("hidden", !activePlay);
+
+    if (state === STATE.SHOP) syncShopUI();
 
     if (bestRecord.kills > 0) {
       bestRecordEl.classList.remove("hidden");
@@ -491,6 +540,7 @@
     spawnCooldown = 0.2;
     totalKills = 0;
     normalKills = 0;
+    bossKillCounts = { "CRIMSON LICH": 0, "LIGHTNING LORD": 0 };
     bossActive = null;
     advanceWaveIfReady.bossSpawnedForWave = null;
 
@@ -498,6 +548,8 @@
     player.y = 0;
     player.hp = 100;
     player.maxHp = 100;
+    player.armorReduction = 0;
+    player.gold = 0;
     player.speed = 225;
     player.facingX = 1;
     player.facingY = 0;
@@ -560,17 +612,23 @@
   function spawnBoss(bossWaveNumber) {
     const variantIdx = (Math.floor(bossWaveNumber / 2) - 1) % BOSS_VARIANTS.length;
     const v = BOSS_VARIANTS[variantIdx];
-    // Boss always takes 50 hits of any weapon
-    const hp = 50;
+    const priorKills = bossKillCounts[v.name] || 0;
+    // After killing the same boss 2 times, it scales up in HP, damage, and gains evolved attacks
+    const tier = priorKills >= 2 ? priorKills - 1 : 0;
+    const hp = 50 + tier * 25;
 
     const angle = Math.random() * Math.PI * 2;
     const dist = 360;
     const bx = Math.max(-ARENA_HALF + 80, Math.min(ARENA_HALF - 80, player.x + Math.cos(angle) * dist));
     const by = Math.max(-ARENA_HALF + 80, Math.min(ARENA_HALF - 80, player.y + Math.sin(angle) * dist));
 
+    const displayName = tier >= 1 ? `AWAKENED ${v.name}` : v.name;
     const boss = {
       isBoss: true,
-      name: v.name,
+      baseName: v.name,
+      name: displayName,
+      tier,
+      attackCycle: 0,
       behavior: v.behavior,
       color: v.color,
       accent: v.accent,
@@ -578,11 +636,11 @@
       y: syClamp(by),
       vx: 0,
       vy: 0,
-      radius: v.radius,
+      radius: v.radius + Math.min(8, tier * 3),
       hp,
       maxHp: hp,
-      speed: v.speed,
-      damage: 20,
+      speed: v.speed + tier * 8,
+      damage: 20 + tier * 6,
       hitFlash: 0,
       atkTimer: 0,
       specialTimer: v.behavior === "lightning" && player.weaponId === "bow" ? 0 : 1.0,
@@ -592,7 +650,7 @@
     };
     bossActive = boss;
     enemies.push(boss);
-    showToast(`BOSS APPROACHES: ${v.name}!`);
+    showToast(tier >= 1 ? `EVOLVED BOSS: ${displayName}!` : `BOSS APPROACHES: ${displayName}!`);
     shakeTimer = 0.35;
     shakeMag = 8;
   }
@@ -631,6 +689,17 @@
   // =========================================================================
   // Drops & Upgrades
   // =========================================================================
+  function dropGoldCoins(x, y, amount) {
+    pickups.push({
+      kind: "gold",
+      value: amount,
+      x: Math.max(-ARENA_HALF + 40, Math.min(ARENA_HALF - 40, x)),
+      y: Math.max(-ARENA_HALF + 40, Math.min(ARENA_HALF - 40, y)),
+      life: 32,
+      bob: Math.random() * Math.PI * 2,
+    });
+  }
+
   function dropPotionItem(x, y, healAmount = 25) {
     pickups.push({
       kind: "potion",
@@ -1010,12 +1079,15 @@
 
       if (e.isBoss) {
         bossActive = null;
+        bossKillCounts[e.baseName] = (bossKillCounts[e.baseName] || 0) + 1;
+        dropGoldCoins(e.x, e.y - 18, 50);
         dropWeaponItem(e.x + 24, e.y);
         dropPotionItem(e.x - 24, e.y, 40);
-        showToast(`${e.name} SLAIN! POTION DROPPED`);
-      } else {
+        showToast(`${e.name} SLAIN! +50G & POTION`);
+      } else if (!e.isMinion) {
         waveKills += 1;
         normalKills += 1;
+        dropGoldCoins(e.x, e.y + 10, 5);
         // Drop a Potion every 5 enemies slain
         if (normalKills % 5 === 0) {
           dropPotionItem(e.x, e.y, 25);
@@ -1056,6 +1128,21 @@
       my /= mag;
     }
     return { x: mx, y: my };
+  }
+
+  function applyPlayerDamage(rawAmount) {
+    const reduced = Math.max(1, Math.round(rawAmount * (1 - player.armorReduction)));
+    player.hp -= reduced;
+    player.invulnTimer = 0.45;
+    shakeTimer = 0.22;
+    shakeMag = 6;
+    sfx.playHit();
+    if (player.hp <= 0) {
+      player.hp = 0;
+      endGame();
+      return true;
+    }
+    return false;
   }
 
   function update(dt) {
@@ -1144,34 +1231,98 @@
           if (e.specialTimer <= 0 && (!isContinuousLightning || bossLightningRings.length === 0)) {
             // 0s delay when player uses Bow; 1s delay when Greatsword equipped (or Crimson Lich)
             e.specialTimer = isContinuousLightning ? 0 : 1.0;
+            const dmgScale = e.tier * 6;
             if (e.behavior === "orb") {
-              // Crimson Lich fires 5 dark orbs
-              const baseAng = Math.atan2(dy, dx);
-              for (let k = -2; k <= 2; k++) {
-                const ang = baseAng + k * 0.24;
-                enemyProjectiles.push({
+              if (e.tier >= 1 && e.attackCycle % 2 === 1) {
+                // Evolved Crimson Lich Attack: 10-orb 360° Crimson Nova + summon 2 minions
+                for (let k = 0; k < 10; k++) {
+                  const ang = (k / 10) * Math.PI * 2;
+                  enemyProjectiles.push({
+                    x: e.x,
+                    y: e.y,
+                    vx: Math.cos(ang) * 255,
+                    vy: Math.sin(ang) * 255,
+                    life: 2.3,
+                    color: "#ffd27d",
+                    damage: 14 + dmgScale,
+                  });
+                }
+                for (let m = 0; m < 2; m++) {
+                  enemies.push({
+                    isBoss: false,
+                    isMinion: true,
+                    x: e.x + (m === 0 ? -36 : 36),
+                    y: e.y + 20,
+                    vx: 0,
+                    vy: 0,
+                    radius: 13,
+                    hp: 2,
+                    maxHp: 2,
+                    speed: 120,
+                    damage: 10 + e.tier * 3,
+                    hitFlash: 0,
+                    atkTimer: 0,
+                  });
+                }
+              } else {
+                // Standard / Scaled 5-orb spread
+                const baseAng = Math.atan2(dy, dx);
+                for (let k = -2; k <= 2; k++) {
+                  const ang = baseAng + k * 0.24;
+                  enemyProjectiles.push({
+                    x: e.x,
+                    y: e.y,
+                    vx: Math.cos(ang) * (230 + e.tier * 25),
+                    vy: Math.sin(ang) * (230 + e.tier * 25),
+                    life: 2.2,
+                    color: "#ef4b53",
+                    damage: 14 + dmgScale,
+                  });
+                }
+              }
+              e.attackCycle += 1;
+            } else if (e.behavior === "lightning") {
+              if (e.tier >= 1 && e.attackCycle % 2 === 1) {
+                // Evolved Lightning Lord Attack: 3-point Chain Lightning around player
+                for (let c = 0; c < 3; c++) {
+                  const ang = (c / 3) * Math.PI * 2 + e.attackCycle * 0.4;
+                  bossLightningRings.push({
+                    x: player.x + Math.cos(ang) * 95,
+                    y: player.y + Math.sin(ang) * 95,
+                    radius: 22,
+                    maxRadius: 150,
+                    elapsed: 0,
+                    spreadDuration: 0.85,
+                    damage: 18 + dmgScale,
+                    detonated: false,
+                  });
+                }
+              } else {
+                // Standard / Scaled spreading circle (+ extra ring on player when evolved)
+                bossLightningRings.push({
                   x: e.x,
                   y: e.y,
-                  vx: Math.cos(ang) * 230,
-                  vy: Math.sin(ang) * 230,
-                  life: 2.2,
-                  color: "#ef4b53",
-                  damage: 14,
+                  radius: 26,
+                  maxRadius: 215,
+                  elapsed: 0,
+                  spreadDuration: 0.9,
+                  damage: 18 + dmgScale,
+                  detonated: false,
                 });
+                if (e.tier >= 1) {
+                  bossLightningRings.push({
+                    x: player.x,
+                    y: player.y,
+                    radius: 22,
+                    maxRadius: 165,
+                    elapsed: 0,
+                    spreadDuration: 0.9,
+                    damage: 18 + dmgScale,
+                    detonated: false,
+                  });
+                }
               }
-            } else if (e.behavior === "lightning") {
-              // Lightning Lord spawns a telegraphed spreading circle attack
-              // Gives the player ~0.9s while spreading to dodge out of range
-              bossLightningRings.push({
-                x: e.x,
-                y: e.y,
-                radius: 26,
-                maxRadius: 215,
-                elapsed: 0,
-                spreadDuration: 0.9,
-                damage: 18,
-                detonated: false,
-              });
+              e.attackCycle += 1;
             }
           }
         }
@@ -1187,16 +1338,7 @@
       // Contact damage to player
       if (dist < player.radius + e.radius - 3 && player.invulnTimer <= 0 && e.atkTimer <= 0) {
         e.atkTimer = 0.65;
-        player.hp -= e.damage;
-        player.invulnTimer = 0.45;
-        shakeTimer = 0.2;
-        shakeMag = 6;
-        sfx.playHit();
-        if (player.hp <= 0) {
-          player.hp = 0;
-          endGame();
-          return;
-        }
+        if (applyPlayerDamage(e.damage)) return;
       }
     }
 
@@ -1246,14 +1388,8 @@
           );
         }
         if (Math.hypot(player.x - r.x, player.y - r.y) <= r.maxRadius + player.radius && player.invulnTimer <= 0) {
-          player.hp -= r.damage;
-          player.invulnTimer = 0.45;
-          shakeTimer = 0.24;
-          shakeMag = 7;
-          sfx.playHit();
-          if (player.hp <= 0) {
-            player.hp = 0;
-            endGame();
+          if (applyPlayerDamage(r.damage)) {
+            bossLightningRings.splice(i, 1);
             return;
           }
         }
@@ -1273,15 +1409,7 @@
       }
       if (Math.hypot(ep.x - player.x, ep.y - player.y) <= player.radius + 7 && player.invulnTimer <= 0) {
         enemyProjectiles.splice(i, 1);
-        player.hp -= ep.damage;
-        player.invulnTimer = 0.45;
-        shakeTimer = 0.2;
-        shakeMag = 6;
-        if (player.hp <= 0) {
-          player.hp = 0;
-          endGame();
-          return;
-        }
+        if (applyPlayerDamage(ep.damage)) return;
       }
     }
 
@@ -1298,9 +1426,9 @@
       const dy = player.y - pk.y;
       const d = Math.hypot(dx, dy);
 
-      if ((pk.kind === "xp" || pk.kind === "potion") && d < 120) {
-        pk.x += (dx / (d || 1)) * 310 * dt;
-        pk.y += (dy / (d || 1)) * 310 * dt;
+      if ((pk.kind === "xp" || pk.kind === "potion" || pk.kind === "gold") && d < 180) {
+        pk.x += (dx / (d || 1)) * 340 * dt;
+        pk.y += (dy / (d || 1)) * 340 * dt;
       }
 
       if (d < player.radius + 18) {
@@ -1315,6 +1443,8 @@
             openUpgradeModal();
             return;
           }
+        } else if (pk.kind === "gold") {
+          player.gold += pk.value;
         } else if (pk.kind === "potion") {
           player.hp = Math.min(player.maxHp, player.hp + pk.value);
           showToast(`POTION +${pk.value} HP`);
@@ -1527,6 +1657,27 @@
         ctx.lineTo(pk.x - 5, pk.y + bobY);
         ctx.closePath();
         ctx.fill();
+      } else if (pk.kind === "gold") {
+        // Glowing gold coin pickup
+        ctx.save();
+        ctx.translate(pk.x, pk.y + bobY);
+        ctx.fillStyle = "rgba(244, 162, 54, 0.25)";
+        ctx.beginPath();
+        ctx.arc(0, 0, pk.value >= 50 ? 17 : 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#f4a236";
+        ctx.strokeStyle = "#ffd27d";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(0, 0, pk.value >= 50 ? 9 : 6.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#120d05";
+        ctx.font = "bold 7px system-ui";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(pk.value >= 50 ? "50" : "5", 0, 0.5);
+        ctx.restore();
       } else if (pk.kind === "potion") {
         // Glowing ruby health Potion flask + "POTION" label
         ctx.save();
@@ -1870,6 +2021,58 @@
       lastTime = performance.now();
       syncScreens();
     }
+  });
+
+  shopBtn.addEventListener("click", () => {
+    if (state !== STATE.PLAYING) return;
+    state = STATE.SHOP;
+    syncScreens();
+  });
+
+  shopCloseBtn.addEventListener("click", () => {
+    if (state !== STATE.SHOP) return;
+    state = STATE.PLAYING;
+    lastTime = performance.now();
+    syncHUD();
+    syncScreens();
+  });
+
+  shopItemBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.shop;
+      const price = SHOP_PRICES[id];
+      if (player.gold < price) return;
+
+      if (id === "greatsword" || id === "bow") {
+        if (id === "greatsword" && player.weaponId === "greatsword" && player.weaponLevels.greatsword >= 4) {
+          return;
+        }
+        player.gold -= price;
+        if (player.weaponId === id) {
+          player.weaponLevels[id] += 1;
+          showToast(`${WEAPONS[id].name} UPGRADED TO LV ${player.weaponLevels[id]}!`);
+        } else {
+          player.weaponId = id;
+          showToast(`EQUIPPED ${WEAPONS[id].name}!`);
+        }
+        syncWeaponUI();
+      } else if (id === "potion") {
+        if (player.hp >= player.maxHp) return;
+        player.gold -= price;
+        player.hp = Math.min(player.maxHp, player.hp + 35);
+        showToast("HEALING POTION (+35 HP)");
+      } else if (id === "armor") {
+        player.gold -= price;
+        player.maxHp += 30;
+        player.hp = Math.min(player.maxHp, player.hp + 30);
+        player.armorReduction = Math.min(0.6, player.armorReduction + 0.15);
+        showToast("GOTHIC ARMOR EQUIPPED!");
+      }
+
+      sfx.playPickup();
+      syncHUD();
+      syncShopUI();
+    });
   });
 
   muteBtn.addEventListener("click", () => {

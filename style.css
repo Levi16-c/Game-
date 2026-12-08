@@ -203,6 +203,19 @@ body {
   border: 1px solid var(--border-iron);
 }
 
+.gold-box {
+  border-color: rgba(244, 162, 54, 0.48);
+}
+
+.gold-num {
+  color: var(--amber-glow);
+}
+
+.shop-hud-btn {
+  color: var(--amber-glow);
+  border-color: rgba(244, 162, 54, 0.52);
+}
+
 .hud-icon-btn {
   display: inline-flex;
   align-items: center;
@@ -649,6 +662,80 @@ body {
   color: var(--mist-blue);
 }
 
+/* Shop Modal */
+.shop-balance {
+  margin-bottom: 0.85rem;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.88rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--amber-glow);
+}
+
+.shop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-bottom: 1rem;
+}
+
+.shop-item-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  border: 1.5px solid rgba(244, 162, 54, 0.45);
+  background: rgba(12, 22, 48, 0.86);
+  color: var(--bone);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 0.15s ease, opacity 0.15s ease, transform 0.1s ease;
+}
+
+.shop-item-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.shop-item-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  border-color: rgba(114, 151, 212, 0.22);
+}
+
+.shop-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.shop-item-name {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--amber-glow);
+}
+
+.shop-item-desc {
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.72rem;
+  color: var(--mist-blue);
+}
+
+.shop-price {
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--amber-glow);
+  white-space: nowrap;
+  padding: 0.25rem 0.55rem;
+  border-radius: 6px;
+  background: rgba(244, 162, 54, 0.14);
+  border: 1px solid rgba(244, 162, 54, 0.4);
+}
+
 .summary-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -673,24 +760,41 @@ body {
   color: var(--amber-glow);
 }
 
-@media (max-width: 480px) {
+@media (max-width: 520px) {
   #hud {
-    gap: 0.35rem;
+    flex-wrap: wrap;
+    row-gap: 0.32rem;
+    column-gap: 0.35rem;
     padding-left: max(0.55rem, env(safe-area-inset-left));
     padding-right: max(0.55rem, env(safe-area-inset-right));
   }
 
   .hud-left {
+    order: 1;
     min-width: 88px;
-    max-width: 108px;
+    max-width: 118px;
   }
 
   .hud-right {
+    order: 2;
+    margin-left: auto;
     gap: 0.28rem;
   }
 
+  .hud-center {
+    order: 3;
+    width: 100%;
+    flex-direction: row;
+    justify-content: center;
+    gap: 0.4rem;
+  }
+
+  .boss-hud {
+    top: max(5.6rem, calc(env(safe-area-inset-top) + 4.9rem));
+  }
+
   .kills-box {
-    padding: 0.16rem 0.38rem;
+    padding: 0.16rem 0.4rem;
   }
 
   .hud-icon-btn {

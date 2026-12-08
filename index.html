@@ -41,10 +41,21 @@
       </div>
 
       <div class="hud-right">
+        <div class="kills-box gold-box">
+          <span class="hud-label">GOLD</span>
+          <span id="gold-text" class="hud-num gold-num">0</span>
+        </div>
         <div class="kills-box">
           <span class="hud-label">SLAIN</span>
           <span id="kills-text" class="hud-num">0</span>
         </div>
+        <button id="shop-btn" class="hud-icon-btn shop-hud-btn" type="button" aria-label="Open shop" title="Shop">
+          <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <path d="M16 10a4 4 0 0 1-8 0"></path>
+          </svg>
+        </button>
         <button id="mute-btn" class="hud-icon-btn" type="button" aria-label="Toggle sound" aria-pressed="false">
           <svg class="icon-svg icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
@@ -155,6 +166,46 @@
         <p class="eyebrow">SOUL HARVESTED</p>
         <h2 id="upgrade-title" class="panel-heading">CHOOSE AN UPGRADE</h2>
         <div id="upgrade-options" class="upgrade-list"></div>
+      </div>
+    </section>
+
+    <!-- Crypt Merchant Shop Modal -->
+    <section id="shop-screen" class="overlay hidden" aria-labelledby="shop-title">
+      <div class="gothic-panel shop-panel">
+        <p class="eyebrow">CRYPT MERCHANT</p>
+        <h2 id="shop-title" class="panel-heading">ARMORY &amp; RELICS</h2>
+        <p class="shop-balance">GOLD: <span id="shop-gold-val">0</span></p>
+        <div id="shop-items" class="shop-list">
+          <button class="shop-item-btn" type="button" data-shop="greatsword">
+            <div class="shop-item-info">
+              <span class="shop-item-name">GREATSWORD</span>
+              <span class="shop-item-desc">Equip or Upgrade Greatsword</span>
+            </div>
+            <span class="shop-price">100 G</span>
+          </button>
+          <button class="shop-item-btn" type="button" data-shop="bow">
+            <div class="shop-item-info">
+              <span class="shop-item-name">HUNTER BOW</span>
+              <span class="shop-item-desc">Equip or Upgrade Hunter Bow</span>
+            </div>
+            <span class="shop-price">100 G</span>
+          </button>
+          <button class="shop-item-btn" type="button" data-shop="potion">
+            <div class="shop-item-info">
+              <span class="shop-item-name">HEALING POTION</span>
+              <span class="shop-item-desc">Restore +35 Vitality immediately</span>
+            </div>
+            <span class="shop-price">50 G</span>
+          </button>
+          <button class="shop-item-btn" type="button" data-shop="armor">
+            <div class="shop-item-info">
+              <span class="shop-item-name">GOTHIC ARMOR</span>
+              <span class="shop-item-desc">+30 Max HP &amp; +15% Damage Reduction</span>
+            </div>
+            <span class="shop-price">300 G</span>
+          </button>
+        </div>
+        <button id="shop-close-btn" class="gothic-btn secondary" type="button">RETURN TO BATTLE</button>
       </div>
     </section>
 
